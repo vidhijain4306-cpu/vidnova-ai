@@ -1,29 +1,37 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
+
+type Item = { name: string; url: string; license: string; source: string };
 
 export default function Home() {
-  const [status, setStatus] = useState("checking...");
+  const [q, setQ] = useState("cow");
+  const [items, setItems] = useState<Item[]>([]);
+  const [msg, setMsg] = useState("");
 
-  useEffect(() => {
-    fetch("http://127.0.0.1:8000/api/health")
-      .then((res) => res.json())
-      .then((data) => setStatus(data.status))
-      .catch(() => setStatus("offline"));
-  }, []);
+  async function search() {
+    setMsg("Searching...");
+    try {
+      const res = await fetch(`http://127.0.0.1:8000/api/datasets/search?q=${encodeURIComponent(q)}`);
+      const data = await res.json();
+      setItems(data.results);
+      setMsg(`${data.results.length} results. Errors: ${JSON.stringify(data.errors)}`);
+    } catch {
+      setMsg("Search failed. Is the backend running?");
+    }
+  }
 
   return (
     <main className="mx-auto max-w-3xl p-8">
       <h1 className="text-3xl font-bold">VIDNOVA AI</h1>
-      <p className="mt-2">Backend status: <b>{status}</b></p>
-      <div className="mt-6 grid gap-4 sm:grid-cols-2">
-        {["Dataset Explorer", "Annotation", "Training", "Results"].map((name) => (
-          <div key={name} className="rounded-lg border p-4">
-            <h2 className="font-semibold">{name}</h2>
-            <p className="text-sm opacity-60">Pending</p>
-          </div>
-        ))}
-      </div>
+      <input className="mt-4 rounded border p-2" value={q} onChange={(e) => setQ(e.target.value)} />
+      <button className="ml-2 rounded border p-2" onClick={search}>Search</button>
+      <p className="my-3">{msg}</p>
+      {items.map((d) => (
+        <p key={d.source + d.url} className="border-b py-2">
+          <a className="underline" href={d.url} target="_blank">{d.name}</a> ({d.source}, license: {d.license})
+        </p>
+      ))}
     </main>
   );
 }
